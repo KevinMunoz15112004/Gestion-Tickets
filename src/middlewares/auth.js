@@ -1,0 +1,42 @@
+import jwt from 'jsonwebtoken';
+import Usuario from '../models/Usuario.js';
+
+export const verificarToken = async (req, res, next) => {
+    try {
+        const token = req.headers.authorization?.split(' ')[1];
+
+        if (!token) {
+            return res.status(401).json({
+                mensaje: 'No se proporcionó un token de autenticación'
+            });
+        }
+
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        
+        const usuario = await Usuario.findById(decoded.id).select('-password');
+        
+        if (!usuario) {
+            return res.status(401).json({
+                mensaje: 'Token inválido, usuario no encontrado'
+            });
+        }
+
+        req.usuario = usuario;
+        next();
+    } catch (error) {
+        if (error.name === 'JsonWebTokenError') {
+            return res.status(401).json({
+                mensaje: 'Token inválido'
+            });
+        }
+        if (error.name === 'TokenExpiredError') {
+            return res.status(401).json({
+                mensaje: 'Token expirado'
+            });
+        }
+        return res.status(500).json({
+            mensaje: 'Error al verificar el token',
+            error: error.message
+        });
+    }
+};
